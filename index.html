@@ -177,6 +177,34 @@
     </div>
   </div>
 
+  <!-- Пояснення, якщо з буфера не вдалося взяти жодного рядка (циклічне додавання) -->
+  <dialog id="bulkHelp" class="modal bulk-help" aria-labelledby="bulkHelpTitle">
+    <div class="modal-title" id="bulkHelpTitle">📋 Не вдалося додати записи з буфера</div>
+    <div id="bulkHelpReason" class="modal-error"></div>
+
+    <p>Дані мають бути скопійовані в буфер із таблиці Excel такого формату:</p>
+    <table>
+      <thead>
+        <tr><th class="opt">№</th><th>Опис роботи</th><th>Час з</th><th>Час по</th><th>Дата</th><th class="opt">Тривалість</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="opt">1</td><td>Аналіз звернення замовника</td><td>09:00</td><td>10:30</td><td>24.12.2026</td><td class="opt">1 год 30 хв</td></tr>
+        <tr><td class="opt">2</td><td>Нарада щодо звіту</td><td>10:30</td><td>11:15</td><td>24.12.2026</td><td class="opt">45 хв</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>Виділіть таблицю <b>разом із рядком заголовків</b> і натисніть Ctrl+C.</li>
+      <li>Обов'язкові колонки (у червоній рамці): «Опис роботи», «Час з», «Час по», «Дата». Порядок колонок не важливий.</li>
+      <li>Час має бути у форматі 09:00 або 9:00, дата у форматі 24.12.2026.</li>
+      <li>Сірі колонки можна не копіювати, програма їх не читає.</li>
+    </ul>
+
+    <form method="dialog" class="actions">
+      <a href="./files/plu-template.xlsx" download="Шаблон журналу робіт.xlsx">📥 Завантажити шаблон Excel</a>
+      <button class="primary" autofocus>Зрозуміло</button>
+    </form>
+  </dialog>
+
   <div id="loginBackdrop" class="modal-backdrop" style="display:none;">
     <div class="modal" style="max-width:520px;">
       <div class="modal-title">🔐 Вхід</div>

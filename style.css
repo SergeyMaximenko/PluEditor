@@ -343,6 +343,31 @@ button:disabled {
   white-space: pre-wrap;
 }
 
+/* ===== Пояснення до циклічного додавання з буфера ===== */
+.bulk-help { max-width: 720px; box-sizing: border-box; font-size: 14px; }
+.bulk-help::backdrop { background: rgba(0, 0, 0, .35); }
+.bulk-help p { margin: 14px 0 8px; }
+.bulk-help table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bulk-help th,
+.bulk-help td { padding: 6px 8px; border: 1px solid #d0d7de; text-align: left; }
+.bulk-help th { background: #eef4ff; }
+.bulk-help .opt { color: #6b7280; background: #f3f4f6; font-weight: 400; }
+/* червона рамка навколо обов'язкових колонок: 2-а … 5-а */
+.bulk-help thead :not(.opt, tr) { border-top: 2px solid #dc2626; }
+.bulk-help tbody tr:last-child :not(.opt) { border-bottom: 2px solid #dc2626; }
+.bulk-help tr > :nth-child(2) { border-left: 2px solid #dc2626; }
+.bulk-help tr > :nth-child(5) { border-right: 2px solid #dc2626; }
+.bulk-help ul { margin: 12px 0 0; padding-left: 20px; line-height: 1.6; }
+.bulk-help .actions a {
+  margin-right: auto;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, .16);
+  color: inherit;
+  text-decoration: none;
+}
+.bulk-help .actions a:hover { background: #f3f4f6; }
+
 /* ===== Event error states ===== */
 .fc-timegrid-event.is-create-error,
 .fc-timegrid-event.is-update-error,

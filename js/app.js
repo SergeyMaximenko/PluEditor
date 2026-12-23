@@ -31,7 +31,8 @@ function isoDate(d) { d = new Date(d); return `${d.getFullYear()}-${pad2(d.getMo
 
 function parseTimeHHMM(s) {
   if (!s) return null;
-  const m = String(s).match(/^(\d{2}):(\d{2})$/);
+  // Excel залежно від формату комірки дає 09:00, 9:00 або 9:00:00
+  const m = String(s).match(/^(\d{1,2}):(\d{2})(?::00)?$/);
   if (!m) return null;
   const hh = Number(m[1]), mm = Number(m[2]);
   if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
@@ -2336,7 +2337,7 @@ function parseBulkClipboard(text) {
     .split(/\r\n|\n|\r/)
     .filter(l => l.trim().length > 0);
 
-  if (!lines.length) return { rows: [] };
+  if (!lines.length) return { rows: [], problem: "У буфері обміну немає тексту." };
 
   const header = lines[0].split("\t").map(c => c.trim());
 
@@ -2351,6 +2352,20 @@ function parseBulkClipboard(text) {
     if (m) headerDate = `${m[3]}-${m[2]}-${m[1]}`;
   }
 
+  // Пояснення для користувача, чому не підійшов жоден рядок
+  let problem = "";
+  const missing = [
+    ["Опис роботи", idxDescr >= 0],
+    ["Час з", idxFrom >= 0],
+    ["Час по", idxTo >= 0],
+    ["Дата", idxDate >= 0 || !!headerDate]
+  ].filter(([, found]) => !found).map(([name]) => `«${name}»`);
+
+  if (missing.length === 4) problem = `Перший рядок у буфері не схожий на заголовки таблиці:\n«${shortErr(lines[0], 100)}»`;
+  else if (missing.length === 1) problem = `У таблиці не вистачає колонки ${missing[0]}.`;
+  else if (missing.length) problem = `У таблиці не вистачає колонок: ${missing.join(", ")}.`;
+  else if (lines.length === 1) problem = "Скопійовано лише заголовки, без рядків із роботами.";
+
   const rows = [];
   if (idxDescr >= 0 && idxFrom >= 0 && idxTo >= 0) {
     for (let i = 1; i < lines.length; i++) {
@@ -2361,22 +2376,42 @@ function parseBulkClipboard(text) {
 
       // рядок "Загальний врахований робочий час" та інші службові рядки
       // не мають коректних Час з / Час по -> відсіюються самі
-      if (!description || !parseTimeHHMM(from) || !parseTimeHHMM(to)) continue;
+      if (!description || !parseTimeHHMM(from) || !parseTimeHHMM(to)) {
+        const badTime = [from, to].find(t => t && !parseTimeHHMM(t));
+        problem ||= "У першому рядку таблиці " + (
+          !description ? "порожній опис роботи."
+            : badTime ? `час «${shortErr(badTime, 30)}», а потрібен формат 09:00 або 9:00.`
+              : "не заповнено час.");
+        continue;
+      }
 
       let date = null;
-      if (idxDate >= 0) {
-        const raw = (cols[idxDate] ?? "").trim();
+      const raw = idxDate >= 0 ? (cols[idxDate] ?? "").trim() : "";
+      if (raw) {
         const m = raw.match(/(\d{2})[.\-](\d{2})[.\-](\d{4})/);
         if (m) date = `${m[3]}-${m[2]}-${m[1]}`;
       }
       if (!date) date = headerDate;
-      if (!date) continue; // немає жодного джерела дати для цього рядка
+      if (!date) { // немає жодного джерела дати для цього рядка
+        problem ||= "У першому рядку таблиці " +
+          (raw ? `дата «${shortErr(raw, 30)}», а потрібен формат 24.12.2026.` : "не заповнено дату.");
+        continue;
+      }
 
       rows.push({ description, from, to, date });
     }
   }
 
-  return { rows };
+  return { rows, problem };
+}
+
+const bulkHelp = document.getElementById("bulkHelp");
+// гарячі клавіші календаря (Delete, F7, Ctrl+V) не повинні спрацьовувати під вікном
+bulkHelp?.addEventListener("keydown", (e) => e.stopPropagation());
+
+function showBulkHelp(problem) {
+  document.getElementById("bulkHelpReason").textContent = "⚠️ " + problem;
+  bulkHelp.showModal();
 }
 
 function pluralRecords(n) {
@@ -2442,10 +2477,10 @@ async function startBulkPasteFromClipboard() {
     return;
   }
 
-  const { rows } = parseBulkClipboard(text);
+  const { rows, problem } = parseBulkClipboard(text);
 
   if (!rows.length) {
-    toast("Не знайдено жодного придатного рядка для додавання.", "warn", "Циклічне додавання");
+    showBulkHelp(problem);
     return;
   }
 
