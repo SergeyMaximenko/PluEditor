@@ -284,6 +284,17 @@ const CALENDAR_CSS = `
 
 `;
 
+const MONTH_VIEW = "dayGridMonth";
+const MONTH_SHORT = new Intl.DateTimeFormat("uk", { month: "short" }); // «груд.»
+
+function needsAttention(ev){
+  return Number(String(ev.id).startsWith("tmp-") || !!(ev.__create_error || ev.__update_error || ev.__delete_error));
+}
+
+function escapeAttr(s){
+  return String(s ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+}
+
 function pad2(n){ return String(n).padStart(2,"0"); }
 function fmtTime(d){ d = new Date(d); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
 
@@ -348,11 +359,30 @@ export class ERPDayCalendar {
       slotLabelInterval: "01:00",
 
       allDaySlot: false,
+
+      views: {
+        dayGridMonth: {
+          showNonCurrentDates: false, // дні сусідніх місяців сірі й порожні, їх дані не завантажуємо
+          fixedWeekCount: false,  // без зайвого порожнього тижня внизу
+          selectable: false,      // годин тут немає: день вибирається кліком (dateClick)
+          navLinks: true,         // клік по числу відкриває цей день
+          eventDisplay: "block",
+          dayMaxEvents: true,     // що не вмістилось — під посиланням «ще N»
+          moreLinkText: (n) => `ще ${n}`,
+          // «2 груд.»: саме число зливалось би з годинами дня поруч
+          dayCellContent: (arg) => ({
+            html: `${arg.date.getDate()}<span class="day-month"> ${MONTH_SHORT.format(arg.date)}</span>`
+          }),
+          // незбережені та з помилкою — першими, щоб не сховались під «ще N»
+          eventOrder: [(a, b) => needsAttention(b) - needsAttention(a), "start", "-duration", "title"]
+        }
+      },
+
       firstDay: 1,
       locale: "uk",
 
 headerToolbar: {
-  left: "erpRefresh,prev,next today,timeGridDay,timeGridWeek",
+  left: "erpRefresh,prev,next today,timeGridDay,timeGridWeek,dayGridMonth",
   center: "title",
   right: "erpZoomOut,erpZoomLabel,erpZoomIn erpLogin"
 },
@@ -424,6 +454,11 @@ erpZoomIn: {
       unselect: () => { this.selection = null; },
 
       dateClick: (info) => {
+        if (info.view.type === MONTH_VIEW) {
+          this._selectMonthDay(this._getMonthDayRange(info.date));
+          return;
+        }
+
         const start = new Date(info.date);
         start.setSeconds(0,0);
         const end = new Date(start.getTime() + 15*60*1000);
@@ -490,6 +525,21 @@ erpZoomIn: {
 
         const timeLine = `${t1}–${t2} (${dur})`;
         const title = ev.title;
+
+        if (arg.view.type === MONTH_VIEW) {
+          // тривалість, а не час початку: з рядків складається сума дня; точний час — у підказці
+          const shortDur = dur.replace(" год", "г").replace(" хв", "хв");
+          const ep = ev.extendedProps || {};
+          const hint = [timeLine, [ep.objCode, ep.kzajCode, ep.description].filter(Boolean).join(" ")].join("\n");
+          return {
+            html: `
+              <div class="fc-event-main-frame" title="${escapeAttr(hint)}">
+                <span class="fc-event-time">${shortDur}</span>
+                <span class="fc-event-title">${title}</span>
+              </div>
+            `
+          };
+        }
 
         return {
           html: `
@@ -579,6 +629,8 @@ erpZoomIn: {
         e.stopPropagation();
         if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
 
+        if (e.target.closest(".fc-day-disabled")) return; // день іншого місяця
+        this._pickMonthDayUnderCursor(e.target);
         this._showCtx(e.clientX, e.clientY);
       }, true); // CAPTURE is важен
 
@@ -606,6 +658,46 @@ erpZoomIn: {
       };
     }
   } // constructor end
+
+  // Місяць: пропонуємо час одразу після останнього запису дня, а якщо день порожній — з 09:00
+  _getMonthDayRange(date){
+    const quarter = 15 * 60 * 1000;
+    const morning = new Date(date);
+    morning.setHours(9, 0, 0, 0);
+
+    let start = morning;
+    this.calendar.getEvents().forEach(ev => {
+      if (ev.extendedProps?.__skd_marker || !ev.end) return;
+      if (sameDay(ev.start, morning) && ev.end > start) start = ev.end;
+    });
+
+    let end = new Date(start.getTime() + quarter);
+    if (!isWithinSingleDay(start, end)) {
+      start = morning;
+      end = new Date(start.getTime() + quarter);
+    }
+    return { start, end };
+  }
+
+  // Правий клік у місяці: «Додати запис» має стосуватись дня під курсором
+  _pickMonthDayUnderCursor(target){
+    const cell = target.closest(".fc-daygrid-day[data-date]");
+    if (!cell) return;
+
+    const range = this._getMonthDayRange(new Date(cell.dataset.date + "T00:00:00"));
+    if (target.closest(".fc-event")) {
+      // select() зняв би підсвітку запису, а з нею і пункт «Видалити запис»
+      this.selection = this.lastSelection = range;
+    } else {
+      this._selectMonthDay(range);
+    }
+  }
+
+  // Місяць підсвічує лише цілі дні, а для нового запису потрібен час — тримаємо його окремо
+  _selectMonthDay(range){
+    this.calendar.select(isoDate(range.start));
+    this.selection = this.lastSelection = range;
+  }
 
   _getDefaultCreateSelection(){
     const base = new Date(this.calendar.getDate());
@@ -690,7 +782,9 @@ erpZoomIn: {
     const { el, hintEl, btnCreate } = this.ctx;
 
     const sel = this.selection || this.lastSelection || this._getDefaultCreateSelection();
-    hintEl.textContent = `${fmtTime(sel.start)}–${fmtTime(sel.end)}`;
+    const day = this.calendar.view.type === MONTH_VIEW
+      ? `${pad2(sel.start.getDate())}.${pad2(sel.start.getMonth() + 1)}  ` : "";
+    hintEl.textContent = `${day}${fmtTime(sel.start)}–${fmtTime(sel.end)}`;
 
     btnCreate.disabled = false;
     btnCreate.style.opacity = "1";

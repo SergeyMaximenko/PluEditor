@@ -689,7 +689,8 @@ button:disabled {
 .fc .fc-next-button,
 .fc .fc-today-button,
 .fc .fc-timeGridDay-button,
-.fc .fc-timeGridWeek-button {
+.fc .fc-timeGridWeek-button,
+.fc .fc-dayGridMonth-button {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -713,18 +714,20 @@ button:disabled {
 .fc .fc-next-button:hover,
 .fc .fc-today-button:not(:disabled):hover,
 .fc .fc-timeGridDay-button:hover,
-.fc .fc-timeGridWeek-button:hover { background: #eef2f7 !important; }
+.fc .fc-timeGridWeek-button:hover,
+.fc .fc-dayGridMonth-button:hover { background: #eef2f7 !important; }
 
-/* вибраний режим: день або тиждень */
+/* вибраний режим: день, тиждень або місяць */
 .fc .fc-timeGridDay-button.fc-button-active,
-.fc .fc-timeGridWeek-button.fc-button-active {
+.fc .fc-timeGridWeek-button.fc-button-active,
+.fc .fc-dayGridMonth-button.fc-button-active {
   border-color: rgba(26, 115, 232, .45) !important;
   background: rgba(26, 115, 232, .12) !important;
   color: #1558b0 !important;
 }
 
 /* сьогодні вже на екрані — кнопка не потрібна.
-   Стоїть останньою, щоб її поява не зсувала «день» і «тиждень» */
+   Стоїть останньою, щоб її поява не зсувала сусідні кнопки */
 .fc .fc-today-button { order: 1; margin: 0 0 0 6px !important; }
 .fc .fc-today-button:disabled { display: none !important; }
 
@@ -845,8 +848,9 @@ button:disabled {
   font-weight: 600;
   line-height: 15px;
   white-space: pre;
-  color: rgba(0, 0, 0, .65);
+  color: #b45309;
 }
+.ev-filter-summary::first-line { color: rgba(0, 0, 0, .65); }
 
 .ev-filter-panel {
   position: absolute;
@@ -935,7 +939,7 @@ button:disabled {
   vertical-align: bottom;
 }
 
-@media (max-width: 1740px) {
+@media (max-width: 1800px) {
   .fc .fc-header-toolbar { gap: 10px; }
   .fc .fc-header-toolbar .fc-toolbar-title { font-size: 20px; }
   .fc .fc-header-toolbar .fc-toolbar-chunk > :not(:first-child) { margin-left: 6px !important; }
@@ -944,7 +948,7 @@ button:disabled {
   .fc .fc-erpLogin-button .erp-login-user { max-width: 150px; }
 }
 
-@media (max-width: 1430px) {
+@media (max-width: 1490px) {
   .fc .fc-header-toolbar { gap: 8px; }
   .fc .fc-header-toolbar .fc-toolbar-title { font-size: 17px; }
   .fc .fc-header-toolbar .fc-button { padding: 6px 8px !important; }
@@ -960,7 +964,7 @@ button:disabled {
 }
 
 /* зовсім вузько: фільтр окремим рядком на всю ширину */
-@media (max-width: 1060px) {
+@media (max-width: 1120px) {
   .fc .fc-header-toolbar { flex-wrap: wrap; }
   .fc .fc-header-toolbar .ev-filter { order: 1; flex: 1 1 100%; }
   .ev-filter-summary { flex-basis: auto; }
@@ -969,14 +973,101 @@ button:disabled {
   .ev-filter-panel { right: 0; }
 }
 
-@media (max-width: 1190px) {
+@media (max-width: 1250px) {
   .fc .fc-erpLogin-button .erp-login-user,
   .fc .fc-erpLogin-button .erp-login-sep { display: none; }
 }
 
-.fc .fc-timegrid-event[data-filter="hide"] { display: none; }
-.fc .fc-timegrid-event[data-filter="dim"] { opacity: .3; }
+.fc .fc-event[data-filter="dim"] { opacity: .3; }
 ::highlight(ev-filter) { background-color: #ffd54f; }
+
+/* ===== Місяць ===== */
+.fc .fc-daygrid-event {
+  overflow: hidden;
+  margin-top: 1px;
+  border: 1px solid var(--event-border);
+  border-left: 4px solid var(--event-accent);
+  border-radius: 0;
+  background: var(--event-bg);
+  cursor: pointer;
+}
+
+.fc .fc-daygrid-event .fc-event-main-frame {
+  display: block;
+  overflow: hidden;
+  padding: 0 3px;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fc .fc-daygrid-event .fc-event-time,
+.fc .fc-daygrid-event .fc-event-title { display: inline; padding: 0; margin: 0; }
+.fc .fc-daygrid-event .ev-obj-code,
+.fc .fc-daygrid-event .ev-kzaj-code { display: inline; }
+
+/* тривалість: колонка однакової ширини, колір як у суми дня */
+.fc .fc-daygrid-event .fc-event-time {
+  display: inline-block;
+  min-width: 46px;
+  font-weight: 400;
+  color: #b45309 !important;
+}
+
+.fc .fc-daygrid-event.is-edit-active {
+  border-color: rgba(26, 115, 232, .95);
+  background: rgba(26, 115, 232, .28);
+}
+
+.fc .fc-daygrid-event.is-create-error,
+.fc .fc-daygrid-event.is-update-error,
+.fc .fc-daygrid-event.is-delete-error {
+  border-color: rgba(220, 38, 38, .6);
+  border-left-color: #dc2626;
+  background: rgba(220, 38, 38, .12);
+}
+
+.fc .fc-daygrid-day-number { padding: 2px 6px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.fc .fc-daygrid-day-number:hover { color: var(--outlook-accent); }
+
+.fc .fc-daygrid-day.fc-day-today .fc-daygrid-day-number {
+  margin: 2px;
+  border-radius: 999px;
+  background: var(--outlook-accent);
+  color: #fff;
+}
+
+/* години дня біля лівого краю, над тривалостями записів */
+.fc .fc-daygrid-day-top { align-items: center; }
+.fc .fc-daygrid-day-top[data-total]::after {
+  content: attr(data-total);
+  margin-right: auto;
+  padding-left: 9px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #b45309;
+}
+
+@media (max-width: 980px) {
+  .fc .fc-daygrid-day-number .day-month { display: none; }
+}
+
+.fc .fc-daygrid-more-link { font-size: 12px; font-weight: 600; color: var(--outlook-accent); }
+
+/* дні сусідніх місяців */
+.fc .fc-daygrid-day.fc-day-disabled { background: #eceef1; }
+
+/* вибраний день */
+.fc .fc-dayGridMonth-view .fc-highlight { background: var(--sel-bg) !important; }
+
+/* СКД прив'язане до годин, масштаб — до сітки годин: у місяці їх немає */
+.fc .fc-dayGridMonth-view .skd-marker { display: none !important; }
+.fc:has(.fc-dayGridMonth-view) .fc-erpZoomOut-button,
+.fc:has(.fc-dayGridMonth-view) .fc-erpZoomLabel-button,
+.fc:has(.fc-dayGridMonth-view) .fc-erpZoomIn-button { display: none !important; }
 
 /* ===== Toast ===== */
 .erp-toast {

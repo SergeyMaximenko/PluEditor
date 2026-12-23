@@ -1,11 +1,15 @@
 // ========================================================
 // Фільтр записів календаря: об'єкт / замовлення / опис
 // - працює лише по вже завантажених записах (день або тиждень)
-// - записи не змінює: ставить data-filter на DOM-елементи, решту робить CSS
+// - «Сховати» — властивість display запису (FullCalendar сам перераховує сітку й «ще N»),
+//   «Приглушити» — data-filter на DOM-елементі, решту робить CSS
 // ========================================================
 
 const FIELDS = ["objCode", "kzajCode", "description"];
 const HIGHLIGHT_NAME = "ev-filter";
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const dayKey = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -79,29 +83,52 @@ export function initEventFilter({ root, calendar, calendarEl, isAlwaysVisible, f
 
     const patterns = getPatterns();
     const rest = radio("fRest");
-    const { activeStart, activeEnd } = calendar.view;
+    // незбережені записи з інших періодів у підсумок не входять
+    const { currentStart, currentEnd } = calendar.view;
     const states = new Map();
-    let total = 0, found = 0, minutes = 0;
+    const minutesByDay = new Map();
+    let total = 0, found = 0, minutes = 0; // minutes: без фільтра — усі записи, з фільтром — знайдені
+
+    const addToDay = (ev, evMinutes) => {
+      const key = dayKey(ev.start);
+      minutesByDay.set(key, (minutesByDay.get(key) || 0) + evMinutes);
+    };
 
     for (const ev of calendar.getEvents()) {
       if (ev.extendedProps?.__skd_marker) continue;
-      if (ev.start < activeStart || ev.start >= activeEnd) continue;
-      total++;
-      if (!patterns) continue;
+      const isCounted = ev.start >= currentStart && ev.start < currentEnd;
+      const evMinutes = (ev.end - ev.start) / 60000;
+      if (isCounted) total++;
+      if (!patterns) {
+        addToDay(ev, evMinutes);
+        if (isCounted) minutes += evMinutes;
+        continue;
+      }
 
       if (isMatch(ev, patterns)) {
-        found++;
-        minutes += (ev.end - ev.start) / 60000;
+        addToDay(ev, evMinutes);
+        if (isCounted) {
+          found++;
+          minutes += evMinutes;
+        }
         states.set(ev.id, "match");
       } else if (!pinnedIds.has(ev.id) && !isAlwaysVisible(ev)) {
         states.set(ev.id, rest);
       }
     }
 
+    calendar.batchRendering(() => {
+      for (const ev of calendar.getEvents()) {
+        if (ev.extendedProps?.__skd_marker) continue;
+        const display = states.get(ev.id) === "hide" ? "none" : "auto";
+        if (ev.display !== display) ev.setProp("display", display);
+      }
+    });
+
     const ranges = [];
-    calendarEl.querySelectorAll(".fc-timegrid-event[data-event-id]").forEach(el => {
+    calendarEl.querySelectorAll(".fc-event[data-event-id]:not(.fc-bg-event)").forEach(el => {
       const state = states.get(el.dataset.eventId);
-      if (state === "hide" || state === "dim") el.dataset.filter = state;
+      if (state === "dim") el.dataset.filter = state;
       else delete el.dataset.filter;
       if (state === "match") collectRanges(el, patterns, ranges);
     });
@@ -110,11 +137,17 @@ export function initEventFilter({ root, calendar, calendarEl, isAlwaysVisible, f
       else CSS.highlights.delete(HIGHLIGHT_NAME);
     }
 
+    // місяць: години дня біля його числа (при фільтрі — лише знайдені записи)
+    calendarEl.querySelectorAll(".fc-daygrid-day[data-date] .fc-daygrid-day-top").forEach(el => {
+      const dayMinutes = minutesByDay.get(el.closest(".fc-daygrid-day").dataset.date);
+      if (dayMinutes) el.dataset.total = formatDuration(dayMinutes);
+      else delete el.dataset.total;
+    });
+
     root.classList.toggle("is-on", !!patterns);
     clearBtn.hidden = !input.value;
-    summary.textContent = patterns
-      ? `Знайдено ${found} з ${total}` + (found ? `\n${formatDuration(minutes)}` : "")
-      : "";
+    const caption = patterns ? `Знайдено ${found} з ${total}` : total ? `Усього ${total}` : "";
+    summary.textContent = caption + (minutes ? `\n${formatDuration(minutes)}` : "");
 
     const isDefault = checkedFields().length === FIELDS.length
       && radio("fMode") === "like" && rest === "hide";
