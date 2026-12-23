@@ -387,6 +387,8 @@ headerToolbar: {
   right: "erpZoomOut,erpZoomLabel,erpZoomIn erpLogin"
 },
 
+      buttonHints: { today: "Перейти до сьогоднішнього дня" },
+
       customButtons: {
         erpZoomOut: {
   text: "−",

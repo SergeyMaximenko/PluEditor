@@ -605,7 +605,7 @@ button:disabled {
 .fc .fc-erpRefresh-button {
   border-radius: 12px !important;
   padding: 6px 10px !important;
-  font-weight: 600;
+  font-weight: 400;
   display: inline-flex !important;
   align-items: center !important;
   gap: 10px !important;
@@ -638,7 +638,7 @@ button:disabled {
   line-height: 1;
 }
 
-.fc .fc-erpRefresh-button .erp-refresh-text { font-weight: 600; }
+.fc .fc-erpRefresh-button .erp-refresh-text { font-weight: 400; }
 
 /* ===== Zoom buttons ===== */
 .fc .fc-erpZoomOut-button,
@@ -701,7 +701,7 @@ button:disabled {
   background: #f8fafc !important;
   color: #111 !important;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 400;
   transition: background .15s ease;
 }
 
@@ -717,6 +717,32 @@ button:disabled {
 .fc .fc-timeGridWeek-button:hover,
 .fc .fc-dayGridMonth-button:hover { background: #eef2f7 !important; }
 
+/* день | тиждень | місяць — один перемикач: сусідні кнопки ділять спільну лінію */
+.fc .fc-button-group:has(.fc-dayGridMonth-button) { gap: 0 !important; }
+.fc .fc-timeGridDay-button,
+.fc .fc-timeGridWeek-button,
+.fc .fc-dayGridMonth-button { margin: 0 0 0 -1px !important; border-color: #dfe2e6 !important; }
+.fc .fc-timeGridDay-button { margin-left: 0 !important; border-radius: 12px 0 0 12px !important; }
+.fc .fc-timeGridWeek-button { border-radius: 0 !important; }
+.fc .fc-dayGridMonth-button { border-radius: 0 12px 12px 0 !important; }
+
+/* значки режимів: один блок, колонки, сітка днів; колір — як у тексту кнопки */
+.fc .fc-timeGridDay-button { --view-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='3'/%3E%3Cpath d='M3 9.5h18'/%3E%3C/g%3E%3Crect x='7' y='12.5' width='10' height='5.5' rx='1'/%3E%3C/svg%3E"); }
+.fc .fc-timeGridWeek-button { --view-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='3'/%3E%3Cpath d='M3 9.5h18M9 9.5V21M15 9.5V21'/%3E%3C/g%3E%3C/svg%3E"); }
+.fc .fc-dayGridMonth-button { --view-ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='3'/%3E%3Cpath d='M3 9.5h18'/%3E%3C/g%3E%3Ccircle cx='7.6' cy='13.2' r='1.4'/%3E%3Ccircle cx='12' cy='13.2' r='1.4'/%3E%3Ccircle cx='16.4' cy='13.2' r='1.4'/%3E%3Ccircle cx='7.6' cy='17.4' r='1.4'/%3E%3Ccircle cx='12' cy='17.4' r='1.4'/%3E%3Ccircle cx='16.4' cy='17.4' r='1.4'/%3E%3C/svg%3E"); }
+.fc .fc-timeGridDay-button::before,
+.fc .fc-timeGridWeek-button::before,
+.fc .fc-dayGridMonth-button::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  background: currentColor;
+  -webkit-mask: var(--view-ico) center / contain no-repeat;
+  mask: var(--view-ico) center / contain no-repeat;
+}
+
 /* вибраний режим: день, тиждень або місяць */
 .fc .fc-timeGridDay-button.fc-button-active,
 .fc .fc-timeGridWeek-button.fc-button-active,
@@ -728,8 +754,17 @@ button:disabled {
 
 /* сьогодні вже на екрані — кнопка не потрібна.
    Стоїть останньою, щоб її поява не зсувала сусідні кнопки */
-.fc .fc-today-button { order: 1; margin: 0 0 0 6px !important; }
+.fc .fc-today-button { order: 1; margin: 0 0 0 12px !important; }
 .fc .fc-today-button:disabled { display: none !important; }
+.fc .fc-today-button::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  background: var(--outlook-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h17M13 5l7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h17M13 5l7 7-7 7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 
 .fc .fc-header-toolbar .fc-button:focus { box-shadow: none !important; }
 .fc .fc-header-toolbar .fc-button:focus-visible { box-shadow: 0 0 0 3px rgba(26, 115, 232, .35) !important; }
@@ -939,7 +974,7 @@ button:disabled {
   vertical-align: bottom;
 }
 
-@media (max-width: 1800px) {
+@media (max-width: 1860px) {
   .fc .fc-header-toolbar { gap: 10px; }
   .fc .fc-header-toolbar .fc-toolbar-title { font-size: 20px; }
   .fc .fc-header-toolbar .fc-toolbar-chunk > :not(:first-child) { margin-left: 6px !important; }
@@ -948,7 +983,7 @@ button:disabled {
   .fc .fc-erpLogin-button .erp-login-user { max-width: 150px; }
 }
 
-@media (max-width: 1490px) {
+@media (max-width: 1550px) {
   .fc .fc-header-toolbar { gap: 8px; }
   .fc .fc-header-toolbar .fc-toolbar-title { font-size: 17px; }
   .fc .fc-header-toolbar .fc-button { padding: 6px 8px !important; }
@@ -963,8 +998,15 @@ button:disabled {
   .fc .fc-erpLogin-button.is-logged-out .erp-login-label::after { content: "Увійти"; font-size: 14px; }
 }
 
+@media (max-width: 1200px) {
+  .fc .fc-header-toolbar { gap: 6px; }
+  .fc .fc-header-toolbar .fc-toolbar-title { font-size: 15px; }
+  .fc .fc-header-toolbar .fc-button { padding: 6px !important; }
+  .fc .fc-today-button { margin-left: 8px !important; }
+}
+
 /* зовсім вузько: фільтр окремим рядком на всю ширину */
-@media (max-width: 1120px) {
+@media (max-width: 1135px) {
   .fc .fc-header-toolbar { flex-wrap: wrap; }
   .fc .fc-header-toolbar .ev-filter { order: 1; flex: 1 1 100%; }
   .ev-filter-summary { flex-basis: auto; }
@@ -973,7 +1015,7 @@ button:disabled {
   .ev-filter-panel { right: 0; }
 }
 
-@media (max-width: 1250px) {
+@media (max-width: 1310px) {
   .fc .fc-erpLogin-button .erp-login-user,
   .fc .fc-erpLogin-button .erp-login-sep { display: none; }
 }
