@@ -957,6 +957,20 @@ button:disabled {
 
 .ev-filter-panel label:has(input:checked) { font-weight: 600; color: #111; }
 
+#fReset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: #111;
+}
+#fReset:hover { background: #eef2f7; }
+
 .ev-filter-panel input {
   flex: none;
   width: 16px;

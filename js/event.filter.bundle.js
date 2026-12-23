@@ -28,7 +28,10 @@ export function initEventFilter({ root, calendar, calendarEl, isAlwaysVisible, f
   const clearBtn = root.querySelector("#fClear");
   const optionsBtn = root.querySelector("#fOptions");
   const panel = root.querySelector("#fPanel");
+  const resetBtn = root.querySelector("#fReset");
   const summary = root.querySelector("#fSummary");
+  // початкові налаштування — це атрибути checked у розмітці
+  const settings = [...panel.querySelectorAll("input")];
 
   // щойно збережені записи: не зникають з екрана, доки фільтр не змінили
   const pinnedIds = new Set();
@@ -149,9 +152,9 @@ export function initEventFilter({ root, calendar, calendarEl, isAlwaysVisible, f
     const caption = patterns ? `Знайдено ${found} з ${total}` : total ? `Усього ${total}` : "";
     summary.textContent = caption + (minutes ? `\n${formatDuration(minutes)}` : "");
 
-    const isDefault = checkedFields().length === FIELDS.length
-      && radio("fMode") === "like" && rest === "hide";
+    const isDefault = settings.every(el => el.checked === el.defaultChecked);
     optionsBtn.classList.toggle("is-changed", !isDefault);
+    resetBtn.hidden = isDefault;
   }
 
   // Кілька змін поспіль -> одне застосування перед найближчою промальовкою
@@ -186,6 +189,11 @@ export function initEventFilter({ root, calendar, calendarEl, isAlwaysVisible, f
   panel.addEventListener("change", (e) => {
     // хоча б одне поле має лишитись, інакше шукати ніде
     if (e.target.type === "checkbox" && !checkedFields().length) e.target.checked = true;
+    onFilterChanged();
+  });
+  resetBtn.addEventListener("click", () => {
+    settings.forEach(el => { el.checked = el.defaultChecked; });
+    settings[0].focus(); // кнопка зараз сховається, а Escape має й далі закривати панель
     onFilterChanged();
   });
   panel.addEventListener("keydown", (e) => {
