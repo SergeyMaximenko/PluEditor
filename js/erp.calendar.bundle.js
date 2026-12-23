@@ -382,7 +382,7 @@ export class ERPDayCalendar {
       locale: "uk",
 
 headerToolbar: {
-  left: "erpRefresh,prev,next today,timeGridDay,timeGridWeek,dayGridMonth",
+  left: "erpRefresh timeGridDay,timeGridWeek,dayGridMonth prev,next,today",
   center: "title",
   right: "erpZoomOut,erpZoomLabel,erpZoomIn erpLogin"
 },

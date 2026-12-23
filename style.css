@@ -752,9 +752,8 @@ button:disabled {
   color: #1558b0 !important;
 }
 
-/* сьогодні вже на екрані — кнопка не потрібна.
-   Стоїть останньою, щоб її поява не зсувала сусідні кнопки */
-.fc .fc-today-button { order: 1; margin: 0 0 0 12px !important; }
+/* сьогодні вже на екрані — кнопка не потрібна. Стоїть після стрілок, тож її поява їх не зсуває */
+.fc .fc-today-button { margin: 0 !important; }
 .fc .fc-today-button:disabled { display: none !important; }
 .fc .fc-today-button::after {
   content: "";
@@ -1002,7 +1001,6 @@ button:disabled {
   .fc .fc-header-toolbar { gap: 6px; }
   .fc .fc-header-toolbar .fc-toolbar-title { font-size: 15px; }
   .fc .fc-header-toolbar .fc-button { padding: 6px !important; }
-  .fc .fc-today-button { margin-left: 8px !important; }
 }
 
 /* зовсім вузько: фільтр окремим рядком на всю ширину */
