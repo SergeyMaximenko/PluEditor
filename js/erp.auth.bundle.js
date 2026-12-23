@@ -202,8 +202,12 @@ return { success:true, id, userName, ticket };
     }
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && dom?.backdrop?.style.display === "flex"){
+      if (!isLoginOpen()) return;
+      if (e.key === "Escape"){
         closeLoginModal(dom);
+      } else if (e.key === "Enter" && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey){
+        e.preventDefault();
+        dom.ok?.click();
       }
     });
 
@@ -271,6 +275,10 @@ return { success:true, id, userName, ticket };
       await Promise.resolve(opts.onLoginChanged?.({ isLoggedIn:false, auth: null }));
     }
 
+    function openLogin(){
+      if (!isLoggedIn()) openLoginModal(dom);
+    }
+
     function isLoginOpen(){
       return dom?.backdrop?.style.display === "flex";
     }
@@ -291,7 +299,7 @@ return { success:true, id, userName, ticket };
     }
 
     return { refresh, handleLoginButtonClick, readAuth, isLoggedIn, clearAuth, writeAuth, encodeId, decodeId,
-      expireSession, isSessionExpired, isLoginOpen };
+      expireSession, isSessionExpired, openLogin, isLoginOpen };
   }
 
   return { init };

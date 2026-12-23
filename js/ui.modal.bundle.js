@@ -1,4 +1,8 @@
 // /js/ui.modal.bundle.js
+export function isConfirmOpen(){
+  return document.getElementById("uiConfirmBackdrop")?.style.display === "flex";
+}
+
 export function uiConfirm(opts = {}){
   const title = String(opts.title ?? "Підтвердження");
   const text  = String(opts.text ?? "");
@@ -6,6 +10,8 @@ export function uiConfirm(opts = {}){
   const cancelText = String(opts.cancelText ?? "Скасувати");
 
   const danger = !!opts.danger;
+  // true — Enter і Ctrl+Enter означають «Скасувати», щоб не втратити дані випадково
+  const defaultCancel = !!opts.defaultCancel;
 
   const b = document.getElementById("uiConfirmBackdrop");
   const t = document.getElementById("uiConfirmTitle");
@@ -58,7 +64,7 @@ export function uiConfirm(opts = {}){
 
       e.preventDefault();
       e.stopPropagation();
-      cleanup(true);
+      cleanup(!defaultCancel);
     };
 
     const cleanup = (result) => {
@@ -82,6 +88,6 @@ export function uiConfirm(opts = {}){
     document.addEventListener("mousedown", onMouseDown);
     document.addEventListener("keydown", onKeyDown);
 
-    setTimeout(() => ok.focus(), 0);
+    setTimeout(() => (defaultCancel ? cancel : ok).focus(), 0);
   });
 }

@@ -9,7 +9,7 @@
 import { ERPDayCalendar } from "./erp.calendar.bundle.js";
 import { initOutlookClipboardPaste } from "./outlook.paste.bundle.js";
 import { ERPAuth } from "./erp.auth.bundle.js";
-import { uiConfirm } from "./ui.modal.bundle.js";
+import { uiConfirm, isConfirmOpen } from "./ui.modal.bundle.js";
 import { initEventFilter } from "./event.filter.bundle.js";
 
 window.__skipNextRangeLoad = false;
@@ -1423,7 +1423,7 @@ function jobToEvent(job) { return modelToEventInput(modelFromJob(job)); }
 let modalMode = null;   // 'create' | 'edit'
 let currentEvent = null;
 let pendingCreate = null;
-let modalOriginal = null; // { kpld: "123", description: "..." } only for edit
+let modalOriginal = null; // поля форми на момент відкриття, див. readModalFields()
 
 // Циклічне додавання з буфера: якщо активне — mSave/mCancel/Esc
 // резолвлять цей проміс замість звичайної поведінки
@@ -1435,6 +1435,26 @@ function fillModalWhen(start, end) {
   mDate.value = isoDate(start);
   mFrom.value = fmtTime(start);
   mTo.value = fmtTime(end);
+}
+
+function readModalFields() {
+  return {
+    date: mDate.value,
+    from: mFrom.value,
+    to: mTo.value,
+    description: mDescription.value.trim(),
+    // завдання ще не вибрали зі списку, але текст уже набрали — теж зміна
+    task: mKpld.value || mKpldText.value.trim(),
+    placeWork: mPlaceWork?.value || ""
+  };
+}
+
+function isModalChanged() {
+  const now = readModalFields();
+  // порожній опис форма сама заповнює назвою завдання — користувач його не міняв
+  const autoDescription = pldCache.get(modalOriginal.task)?.npld || "";
+  if (!modalOriginal.description && now.description === autoDescription) now.description = "";
+  return Object.keys(now).some(k => now[k] !== modalOriginal[k]);
 }
 
 function openModal(mode, payload) {
@@ -1452,12 +1472,6 @@ function openModal(mode, payload) {
     const kpldVal = Number(currentEvent.extendedProps?.kpld || 0) || 0;
     mKpld.value = kpldVal ? String(kpldVal) : "";
     pldPrefillByKpld(mKpld.value);
-
-    modalOriginal = {
-      kpld: String(mKpld.value || "").trim(),
-      description: String(mDescription.value || "")
-    };
-
 
     modalTitle.textContent = "Коригувати запис";
     mSave.textContent = "✏️ Коригувати";
@@ -1499,10 +1513,9 @@ function openModal(mode, payload) {
 
     setModalError(payload?.errorText ? ("⚠️ " + payload.errorText) : "");
 
-    modalOriginal = null;
-
   }
 
+  modalOriginal = readModalFields();
 
 
   const _m = backdrop.querySelector(".modal");
@@ -1583,19 +1596,37 @@ mCancel.onclick = () => {
   handle.addEventListener("pointercancel", stopDrag);
 })();
 
-document.addEventListener("keydown", (e) => {
-  // поверх форми відкрите вікно логіну — Escape закриває лише його
-  if (auth?.isLoginOpen()) return;
-  if (e.key === "Escape" && backdrop.style.display === "flex") {
-    closeModal();
-    resolveCyclicPaste("cancel");
+document.addEventListener("keydown", async (e) => {
+  if (e.key !== "Escape" || backdrop.style.display !== "flex") return;
+  // поверх форми відкрите вікно логіну чи запитання — Escape закриває лише його
+  if (auth?.isLoginOpen() || isConfirmOpen()) return;
+  // цим натисканням закрили список завдань, форма лишається
+  if (e.defaultPrevented) return;
+
+  if (isModalChanged()) {
+    const focused = document.activeElement;
+    const discard = await uiConfirm({
+      title: "⚠️ Не зберігати зміни?",
+      text: "Внесені зміни ще не збережено.\nВи дійсно не будете їх зберігати?",
+      okText: "Не зберігати",
+      cancelText: "Повернутися до запису",
+      danger: true,
+      defaultCancel: true
+    });
+    if (!discard) {
+      focused?.focus();
+      return;
+    }
   }
+
+  closeModal();
+  resolveCyclicPaste("cancel");
 });
 
 document.addEventListener("keydown", (e) => {
   // працюємо тільки коли відкрита модалка
   if (backdrop?.style.display !== "flex") return;
-  if (auth?.isLoginOpen()) return;
+  if (auth?.isLoginOpen() || isConfirmOpen()) return;
 
   // Ctrl+Enter (можеш додати ще metaKey для Mac, якщо треба)
   const isCtrlEnter = (e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter") && e.ctrlKey;
@@ -1910,6 +1941,8 @@ if (pendingEventsToSet !== null) {
 
 _setLoginBtnText = (text) => widget.setLoginButtonText(text);
 auth.refresh();
+// Ticket не переживає перезавантаження сторінки, тож без входу тут нічого робити
+auth.openLogin();
 
 async function requireLogin() {
   if (auth.isLoggedIn()) return true;
