@@ -10,6 +10,7 @@ import { ERPDayCalendar } from "./erp.calendar.bundle.js";
 import { initOutlookClipboardPaste } from "./outlook.paste.bundle.js";
 import { ERPAuth } from "./erp.auth.bundle.js";
 import { uiConfirm } from "./ui.modal.bundle.js";
+import { initEventFilter } from "./event.filter.bundle.js";
 
 window.__skipNextRangeLoad = false;
 
@@ -255,6 +256,32 @@ function withTicketHeaders(headers = {}) {
   }
 
   return h;
+}
+
+// ========================================================
+// Прострочений токен: сервер відповідає HTTP 401 "WRONG_TICKET"
+// ========================================================
+const SESSION_EXPIRED_TEXT = "Час сесії закінчився. Увійдіть знову";
+
+class SessionExpiredError extends Error {
+  constructor() {
+    super(SESSION_EXPIRED_TEXT);
+    this.name = "SessionExpiredError";
+  }
+}
+
+// Усі виклики API йдуть через цю функцію замість fetch()
+async function apiFetch(url, options) {
+  const sentTicket = options?.headers?.Ticket || "";
+  const resp = await fetch(url, options);
+  if (resp.status !== 401) return resp;
+
+  log("API <- HTTP 401, сесія закінчилась:", url);
+
+  // Запити йдуть паралельно: вікно відкриває лише перший 401,
+  // а запізніла відповідь на старий токен не скидає вже нову сесію
+  if ((getAuth()?.ticket || "") === sentTicket) auth.expireSession(SESSION_EXPIRED_TEXT);
+  throw new SessionExpiredError();
 }
 
 
@@ -545,6 +572,10 @@ function hideAuthSpinner(reason) {
 const eventDomMap = new Map();
 const savingIds = new Set();
 
+// id записів, які не збереглися через прострочений токен:
+// перезавантаження календаря після повторного входу не повинно їх стерти
+const unsavedIds = new Set();
+
 function ensureSpinner(el) {
   if (!el) return;
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
@@ -831,7 +862,7 @@ async function apiGetPld({ q = "", kpld = "" } = {}) {
   const url = `${API_PLD_URL}?${params.toString()}`;
   log("API PLD ->", url);
 
-  const resp = await fetch(url, {
+  const resp = await apiFetch(url, {
   method: "GET",
   headers: withTicketHeaders({ "accept": "application/json" })
 });
@@ -1070,7 +1101,7 @@ async function apiGetListJobs(dateFrom, dateTo, signal) {
 
   log("API LIST ->", url);
 
-  const resp = await fetch(url, {
+  const resp = await apiFetch(url, {
   method: "GET",
   headers: withTicketHeaders({ "accept": "application/json" }),
   signal
@@ -1116,7 +1147,7 @@ async function apiGetSkd(dateFrom, dateTo, signal) {
   const url = `${API_SKD_URL}?${params.toString()}`;
   log("API SKD ->", url);
 
-  const resp = await fetch(url, {
+  const resp = await apiFetch(url, {
   method: "GET",
   headers: withTicketHeaders({ "accept": "application/json" }),
   signal
@@ -1184,7 +1215,7 @@ async function apiCreateJob(payload) {
   let resp;
   try {
     
-resp = await fetch(url, {
+resp = await apiFetch(url, {
   method: "POST",
   headers: withTicketHeaders({
     "accept": "application/json",
@@ -1195,6 +1226,7 @@ resp = await fetch(url, {
 
 
   } catch (fetchErr) {
+    if (fetchErr instanceof SessionExpiredError) throw fetchErr;
     throw new Error("Немає доступу до API: " + normalizeErrMessage(fetchErr));
   }
 
@@ -1221,7 +1253,7 @@ async function apiUpdateJob(payload) {
   let resp;
   try {
     
-resp = await fetch(url, {
+resp = await apiFetch(url, {
   method: "POST",
   headers: withTicketHeaders({
     "accept": "application/json",
@@ -1233,6 +1265,7 @@ resp = await fetch(url, {
 
 
   } catch (fetchErr) {
+    if (fetchErr instanceof SessionExpiredError) throw fetchErr;
     throw new Error("Немає доступу до API: " + normalizeErrMessage(fetchErr));
   }
 
@@ -1258,12 +1291,13 @@ async function apiDeleteJob(id) {
   let resp;
   try {
     
-      resp = await fetch(url, {
+      resp = await apiFetch(url, {
     method: "POST",
     headers: withTicketHeaders({ "accept": "application/json" })
   });
 
   } catch (fetchErr) {
+    if (fetchErr instanceof SessionExpiredError) throw fetchErr;
     throw new Error("Немає доступу до API: " + normalizeErrMessage(fetchErr));
   }
 
@@ -1550,6 +1584,8 @@ mCancel.onclick = () => {
 })();
 
 document.addEventListener("keydown", (e) => {
+  // поверх форми відкрите вікно логіну — Escape закриває лише його
+  if (auth?.isLoginOpen()) return;
   if (e.key === "Escape" && backdrop.style.display === "flex") {
     closeModal();
     resolveCyclicPaste("cancel");
@@ -1559,6 +1595,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keydown", (e) => {
   // працюємо тільки коли відкрита модалка
   if (backdrop?.style.display !== "flex") return;
+  if (auth?.isLoginOpen()) return;
 
   // Ctrl+Enter (можеш додати ще metaKey для Mac, якщо треба)
   const isCtrlEnter = (e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter") && e.ctrlKey;
@@ -1603,6 +1640,7 @@ window.__erpRefreshWhenPreview = refreshWhenPreview;
 // [15] AUTH init (PROD): ERPAuth uses app toast
 // ========================================================
 let auth = null;
+let lastUserId = null;
 let _setLoginBtnText = (text) => { };
 
 auth = ERPAuth.init({
@@ -1629,13 +1667,19 @@ auth = ERPAuth.init({
     });
   },
 
-  onLoginChanged: async ({ isLoggedIn }) => {
+  onLoginChanged: async ({ isLoggedIn, auth: a }) => {
     if (!isLoggedIn) {
+      unsavedIds.clear();
       setEventsSafe([]);
       hideLoadError();
       return;
     }
+    // увійшов інший користувач — чужі незбережені записи йому не потрібні
+    if (a.id !== lastUserId) unsavedIds.clear();
+    lastUserId = a.id;
+    setModalError("");
     await reloadCalendarData("login");
+    await resendUnsaved();
   }
 });
 
@@ -1643,6 +1687,7 @@ auth = ERPAuth.init({
 // [16] widget safe setEvents
 // ========================================================
 let widgetRef = null;
+let eventFilter = null;
 let pendingEventsToSet = null;
 
 
@@ -1657,6 +1702,16 @@ let rangeLoadPromise = Promise.resolve();
 function setEventsSafe(events) {
   if (widgetRef) widgetRef.setEvents(events);
   else pendingEventsToSet = events;
+}
+
+// Додає до завантажених записів незбережені; локальна версія важливіша за серверну
+function withUnsaved(events) {
+  const kept = [...unsavedIds]
+    .map(id => calendar.getEventById(id))
+    .filter(Boolean)
+    .map(ev => modelToEventInput(modelFromEvent(ev)));
+  const keptIds = new Set(kept.map(e => e.id));
+  return [...events.filter(e => !keptIds.has(e.id)), ...kept];
 }
 
 // ========================================================
@@ -1680,16 +1735,21 @@ async function loadRangeAndRender({ from, to, reason = "" }) {
 
   try {
     if (!auth.isLoggedIn()) {
-      setEventsSafe([]);
+      setEventsSafe(withUnsaved([]));
       hideLoadError();
       return;
     }
 
     const events = await fetchEventsForRange(from, to, ac.signal);
-    setEventsSafe(events);
+    setEventsSafe(withUnsaved(events));
     hideLoadError();
   } catch (e) {
     err("LOAD failed:", e);
+    // вікно логіну вже відкрите, «немає доступу до серверу» тут збивало б з толку
+    if (e instanceof SessionExpiredError) {
+      hideLoadError();
+      return;
+    }
     let messageError = "";
     if (e?.name === "AbortError") {
       messageError = "Таймаут 10 сек: сервер довго відповідає (PLU\\SKD не завантажено)\nПеревірте, що ви знаходитесь у внутрішній мережі IT-Enterprise";
@@ -1722,7 +1782,8 @@ const widget = new ERPDayCalendar("#calendar", {
   },
   onRefreshClick: async () => {
     if (!auth.isLoggedIn()) {
-      toast("Для оновлення потрібно залогінитись.", "warn", "🔐 Потрібен вхід");
+      if (auth.isSessionExpired()) auth.expireSession(SESSION_EXPIRED_TEXT);
+      else toast("Для оновлення потрібно залогінитись.", "warn", "🔐 Потрібен вхід");
       return;
     }
     await reloadCalendarData("manual refresh");
@@ -1788,6 +1849,7 @@ const widget = new ERPDayCalendar("#calendar", {
   onEventDidMount: (info) => {
     info.el.dataset.eventId = info.event.id;
     eventDomMap.set(info.event.id, info.el);
+    eventFilter?.schedule();
 
     if (editActiveEventId && info.event.id === editActiveEventId) {
       info.el.classList.add("is-edit-active");
@@ -1851,11 +1913,27 @@ auth.refresh();
 
 async function requireLogin() {
   if (auth.isLoggedIn()) return true;
+  if (auth.isSessionExpired()) {
+    auth.expireSession(SESSION_EXPIRED_TEXT);
+    return false;
+  }
   toast("Для роботи потрібно залогінитись.", "warn", "🔐 Потрібен вхід");
   return false;
 }
 
 const calendar = widget.getCalendar();
+
+eventFilter = initEventFilter({
+  root: document.getElementById("evFilter"),
+  calendar,
+  calendarEl,
+  // незбережене та з помилкою фільтр не ховає, інакше про нього легко забути
+  isAlwaysVisible: (ev) => {
+    const ep = ev.extendedProps || {};
+    return isTempId(ev.id) || !!(ep.__create_error || ep.__update_error || ep.__delete_error);
+  },
+  formatDuration: durationUaShort
+});
 
 // ===== GRID ROW ZOOM (WORKING PATH) ===============================
 const LS_GRID_ZOOM_KEY = "erp_cal_grid_zoom_v2";
@@ -2064,6 +2142,7 @@ calendar.on("eventClick", async (info) => {
 async function createOrResubmitTempEvent(ev) {
   startSaving(ev.id, "create/submit tmp");
   clearCreateError(ev);
+  unsavedIds.delete(ev.id);
 
   try {
     const m = modelFromEvent(ev);
@@ -2089,6 +2168,7 @@ async function createOrResubmitTempEvent(ev) {
 
 
     const createdId = String(snapshot.id);
+    eventFilter.pin(createdId);
     const existed = calendar.getEventById(createdId);
 
     if (existed) {
@@ -2108,6 +2188,7 @@ async function createOrResubmitTempEvent(ev) {
     stopSaving(ev.id, "create failed");
     ev.setExtendedProp("__pending_create", false);
     applyCreateErrorText(ev, e);
+    if (e instanceof SessionExpiredError) unsavedIds.add(ev.id);
     err("CREATE failed:", e);
     return null;
   }
@@ -2145,6 +2226,8 @@ async function safeUpdateEvent(event) {
   const id = event.id;
   startSaving(id, "update");
   clearUpdateError(event);
+  unsavedIds.delete(id);
+  eventFilter.pin(id);
 
   try {
     const m = modelFromEvent(event);
@@ -2165,10 +2248,26 @@ async function safeUpdateEvent(event) {
 
   } catch (e) {
     applyUpdateErrorText(event, e);
+    if (e instanceof SessionExpiredError) unsavedIds.add(id);
     err("UPDATE failed:", e);
     return {};
   } finally {
     stopSaving(id, "update done");
+  }
+}
+
+// Після повторного входу дозберігає те, що сервер відхилив через прострочений токен
+async function resendUnsaved() {
+  for (const id of [...unsavedIds]) {
+    if (!auth.isLoggedIn()) return;
+    if (!unsavedIds.has(id)) continue;       // користувач уже зберіг сам
+    if (currentEvent?.id === id) continue;   // відкритий у формі — збереже кнопкою, інакше буде дубль
+
+    const ev = calendar.getEventById(id);
+    if (!ev) { unsavedIds.delete(id); continue; }
+
+    if (isTempId(id)) await createOrResubmitTempEvent(ev);
+    else await safeUpdateEvent(ev);
   }
 }
 
@@ -2422,7 +2521,9 @@ mSave.onclick = async () => {
     setLastPlaceWork(placeWorkVal);
 
     if (pendingCreate?.existingTempEvent) {
-      const ev = pendingCreate.existingTempEvent;
+      // після повторного входу записи на календарі перестворені — беремо актуальний за id
+      const tmpId = pendingCreate.existingTempEvent.id;
+      const ev = calendar.getEventById(tmpId) || pendingCreate.existingTempEvent;
       const m = modelFromEvent(ev);
 
       m.start = modalModel.start;
@@ -2439,7 +2540,7 @@ mSave.onclick = async () => {
       // ✅ ВАЖНО: дождаться диапазона, иначе setEventsSafe может снести tmp
       await gotoDateIfOutOfRangeAsync(m.start);
 
-      const newId = await createOrResubmitTempEvent(ev);
+      const newId = await createOrResubmitTempEvent(calendar.getEventById(tmpId) || ev);
       return;
 
     }
@@ -2457,7 +2558,7 @@ mSave.onclick = async () => {
   if (modalMode === "edit" && currentEvent) {
     setModalError("");
 
-    const ev = currentEvent;
+    const ev = calendar.getEventById(currentEvent.id) || currentEvent;
     const m = modelFromEvent(ev);
 
     m.start = modalModel.start;

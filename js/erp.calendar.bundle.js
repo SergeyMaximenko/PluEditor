@@ -555,6 +555,7 @@ erpZoomIn: {
     // ✅ Global PKM intercept: do not focus/select event, always show our ctx menu
     this.el.addEventListener("pointerdown", (e) => {
       if (e.button !== 2) return;
+      if (e.target.closest(".ev-filter")) return; // у полі фільтра — звичайне меню браузера
       // if right-click is inside calendar -> prevent any browser/FC behaviour early
       const inside = !!e.target.closest("#calendar, .fc");
       if (!inside) return;
@@ -572,6 +573,7 @@ erpZoomIn: {
       this.el.addEventListener("contextmenu", (e) => {
         const insideCalendar = !!e.target.closest("#calendar, .fc");
         if (!insideCalendar) return;
+        if (e.target.closest(".ev-filter")) return;
 
         e.preventDefault();
         e.stopPropagation();
@@ -654,11 +656,13 @@ erpZoomIn: {
 
     if (!isLoggedIn){
       label.textContent = t;
+      btn.title = t;
       return;
     }
 
     const m = t.match(/^\s*Вітаємо\s+(.+?)(?:\s*\[\s*Вийти\s*\]\s*)?$/i);
     const user = (m && m[1]) ? m[1].trim() : "";
+    btn.title = user; // на вузькому вікні імені не видно — показуємо в підказці
 
     const hello = document.createElement("span");
     hello.className = "erp-login-hello";

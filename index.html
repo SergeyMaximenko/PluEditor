@@ -14,6 +14,41 @@
 
 <body>
   <div id="calendar"></div>
+
+  <!-- Фільтр записів: event.filter.bundle.js переносить його в панель календаря -->
+  <div id="evFilter" class="ev-filter" hidden>
+    <div class="ev-filter-box">
+      <svg class="ev-filter-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+      <input id="fText" name="event-filter" type="text" autocomplete="off" spellcheck="false"
+        aria-label="Фільтр записів" placeholder="Об'єкт, замовлення, опис" />
+      <button id="fClear" type="button" title="Очистити фільтр (Esc)" aria-label="Очистити фільтр" hidden>✖</button>
+    </div>
+    <button id="fOptions" type="button" title="Налаштування фільтра" aria-label="Налаштування фільтра"
+      aria-expanded="false" aria-controls="fPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>
+    </button>
+    <div id="fSummary" class="ev-filter-summary" aria-live="polite" aria-atomic="true"></div>
+
+    <div id="fPanel" class="ev-filter-panel" hidden>
+      <fieldset>
+        <legend>Де шукати</legend>
+        <label><input type="checkbox" value="objCode" checked />Об'єкт</label>
+        <label><input type="checkbox" value="kzajCode" checked />Замовлення</label>
+        <label><input type="checkbox" value="description" checked />Опис</label>
+      </fieldset>
+      <fieldset>
+        <legend>Як порівнювати</legend>
+        <label><input type="radio" name="fMode" value="like" checked />Містить</label>
+        <label><input type="radio" name="fMode" value="exact" />Точний збіг</label>
+      </fieldset>
+      <fieldset>
+        <legend>Решта записів</legend>
+        <label><input type="radio" name="fRest" value="hide" checked />Сховати</label>
+        <label><input type="radio" name="fRest" value="dim" />Приглушити</label>
+      </fieldset>
+    </div>
+  </div>
+
   <div id="loadError" class="load-error" style="display:none;"></div>
 
   <!-- ✅ 1) Spinner: загрузка задач (НЕ модальный, без рамочки) -->

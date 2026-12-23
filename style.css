@@ -684,6 +684,53 @@ button:disabled {
   font-weight: 900;
 }
 
+/* ===== Кнопки FullCalendar (стрілки, сьогодні, день, тиждень) у стилі решти панелі ===== */
+.fc .fc-prev-button,
+.fc .fc-next-button,
+.fc .fc-today-button,
+.fc .fc-timeGridDay-button,
+.fc .fc-timeGridWeek-button {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 6px 12px !important;
+  border: 1px solid rgba(0, 0, 0, .12) !important;
+  border-radius: 12px !important;
+  background: #f8fafc !important;
+  color: #111 !important;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background .15s ease;
+}
+
+.fc .fc-prev-button,
+.fc .fc-next-button { min-width: 36px; padding: 6px 8px !important; }
+
+.fc .fc-erpRefresh-button { height: 34px; }
+
+.fc .fc-prev-button:hover,
+.fc .fc-next-button:hover,
+.fc .fc-today-button:not(:disabled):hover,
+.fc .fc-timeGridDay-button:hover,
+.fc .fc-timeGridWeek-button:hover { background: #eef2f7 !important; }
+
+/* вибраний режим: день або тиждень */
+.fc .fc-timeGridDay-button.fc-button-active,
+.fc .fc-timeGridWeek-button.fc-button-active {
+  border-color: rgba(26, 115, 232, .45) !important;
+  background: rgba(26, 115, 232, .12) !important;
+  color: #1558b0 !important;
+}
+
+/* сьогодні вже на екрані — кнопка не потрібна.
+   Стоїть останньою, щоб її поява не зсувала «день» і «тиждень» */
+.fc .fc-today-button { order: 1; margin: 0 0 0 6px !important; }
+.fc .fc-today-button:disabled { display: none !important; }
+
+.fc .fc-header-toolbar .fc-button:focus { box-shadow: none !important; }
+.fc .fc-header-toolbar .fc-button:focus-visible { box-shadow: 0 0 0 3px rgba(26, 115, 232, .35) !important; }
+
 /* ===== Toolbar spacing ===== */
 .fc .fc-header-toolbar .fc-toolbar-chunk:last-child { margin-left: 12px; }
 .fc .fc-header-toolbar .fc-toolbar-chunk .fc-button-group { gap: 6px; }
@@ -697,6 +744,239 @@ button:disabled {
   box-shadow: none !important;
   outline: none !important;
 }
+
+/* ===== Фільтр записів ===== */
+.ev-filter[hidden],
+.ev-filter [hidden] { display: none !important; }
+
+.ev-filter {
+  position: relative;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+}
+
+/* FullCalendar додає відступ усім елементам своєї панелі */
+.ev-filter > * { margin-left: 0 !important; }
+
+.ev-filter svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.ev-filter-box { position: relative; width: 240px; }
+
+.ev-filter-box input {
+  height: 34px;
+  padding: 0 32px 0 34px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.ev-filter.is-on .ev-filter-box input {
+  border-color: var(--outlook-accent);
+  background: rgba(26, 115, 232, .06);
+}
+
+.ev-filter .ev-filter-ico {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  color: rgba(0, 0, 0, .5);
+  pointer-events: none;
+}
+
+#fClear {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #dc2626;
+  line-height: 1;
+}
+
+#fClear:hover { background: rgba(220, 38, 38, .08); }
+
+#fOptions {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, .12);
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #111;
+}
+
+#fOptions:hover,
+#fOptions[aria-expanded="true"] { background: #eef2f7; }
+
+/* крапка: налаштування відрізняються від початкових */
+#fOptions.is-changed::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--outlook-accent);
+}
+
+/* два рядки праворуч від поля; місце зайняте завжди, щоб поле не зсувалось під час введення */
+.ev-filter-summary {
+  flex: 0 0 104px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+  white-space: pre;
+  color: rgba(0, 0, 0, .65);
+}
+
+.ev-filter-panel {
+  position: absolute;
+  right: 110px;
+  top: calc(100% + 6px);
+  width: 210px;
+  box-sizing: border-box;
+  padding: 12px 14px 4px;
+  border: 1px solid rgba(0, 0, 0, .12);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .18);
+}
+
+.ev-filter-panel fieldset {
+  margin: 0 0 10px;
+  padding: 0;
+  border: none;
+}
+
+.ev-filter-panel legend {
+  margin-bottom: 2px;
+  padding: 0;
+  font-size: 12px;
+  color: rgba(0, 0, 0, .62);
+}
+
+.ev-filter-panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.ev-filter-panel label:has(input:checked) { font-weight: 600; color: #111; }
+
+.ev-filter-panel input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--outlook-accent);
+}
+
+/* ===== Панель календаря: один рядок, що стискається разом з вікном ===== */
+.fc .fc-header-toolbar {
+  gap: 12px;
+  margin-bottom: 0 !important;
+  padding: 6px 8px;
+}
+
+.fc .fc-header-toolbar .fc-toolbar-chunk {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: 0 !important;
+}
+
+.fc .fc-header-toolbar .fc-toolbar-title { white-space: nowrap; }
+
+/* бракує місця — стискається лише поле фільтра */
+.fc .fc-header-toolbar .ev-filter {
+  flex: 0 1 396px;
+  min-width: 266px;
+  margin-left: 0;
+}
+
+.fc .fc-erpLogin-button { height: 34px; }
+
+.fc .fc-header-toolbar .ev-filter-box {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+
+.fc .fc-erpLogin-button .erp-login-user {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+@media (max-width: 1740px) {
+  .fc .fc-header-toolbar { gap: 10px; }
+  .fc .fc-header-toolbar .fc-toolbar-title { font-size: 20px; }
+  .fc .fc-header-toolbar .fc-toolbar-chunk > :not(:first-child) { margin-left: 6px !important; }
+  .fc .fc-header-toolbar .fc-toolbar-chunk .fc-button-group { gap: 0; }
+  .fc .fc-erpLogin-button .erp-login-hello { display: none; }
+  .fc .fc-erpLogin-button .erp-login-user { max-width: 150px; }
+}
+
+@media (max-width: 1430px) {
+  .fc .fc-header-toolbar { gap: 8px; }
+  .fc .fc-header-toolbar .fc-toolbar-title { font-size: 17px; }
+  .fc .fc-header-toolbar .fc-button { padding: 6px 8px !important; }
+  .fc .fc-erpRefresh-button .erp-refresh-text { display: none; }
+  .fc .fc-erpZoomOut-button,
+  .fc .fc-erpZoomIn-button,
+  .fc .fc-erpZoomLabel-button { min-width: 32px; }
+  .fc .fc-erpLogin-button .erp-login-user { max-width: 100px; }
+
+  /* «Увійти в обліковий запис» -> «Увійти» */
+  .fc .fc-erpLogin-button.is-logged-out .erp-login-label { font-size: 0; }
+  .fc .fc-erpLogin-button.is-logged-out .erp-login-label::after { content: "Увійти"; font-size: 14px; }
+}
+
+/* зовсім вузько: фільтр окремим рядком на всю ширину */
+@media (max-width: 1060px) {
+  .fc .fc-header-toolbar { flex-wrap: wrap; }
+  .fc .fc-header-toolbar .ev-filter { order: 1; flex: 1 1 100%; }
+  .ev-filter-summary { flex-basis: auto; }
+  .ev-filter-summary:empty { display: none; }
+  #fOptions { order: 1; }
+  .ev-filter-panel { right: 0; }
+}
+
+@media (max-width: 1190px) {
+  .fc .fc-erpLogin-button .erp-login-user,
+  .fc .fc-erpLogin-button .erp-login-sep { display: none; }
+}
+
+.fc .fc-timegrid-event[data-filter="hide"] { display: none; }
+.fc .fc-timegrid-event[data-filter="dim"] { opacity: .3; }
+::highlight(ev-filter) { background-color: #ffd54f; }
 
 /* ===== Toast ===== */
 .erp-toast {

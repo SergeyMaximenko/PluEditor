@@ -9,7 +9,10 @@ export const ERPAuth = (() => {
   // Після F5 / закриття вкладки користувач має залогінитись заново.
   let currentAuth = null;
 
-  const s = (v) => String(v ?? "");
+  // true — сесію завершив сервер (а не користувач кнопкою «Вийти»)
+  let sessionExpired = false;
+
+  const s = (v) =>String(v ?? "");
 
   function encodeId(id){
     return btoa(unescape(encodeURIComponent(s(id))));
@@ -33,12 +36,14 @@ function writeAuth({ id, ticket, userName }){
     userName: s(userName),
     ticket: s(ticket).trim()
   };
+  sessionExpired = false;
 
   return currentAuth;
 }
 
 function clearAuth(){
   currentAuth = null;
+  sessionExpired = false;
 }
 
 function isLoggedIn(){
@@ -72,7 +77,8 @@ function isLoggedIn(){
     if (!dom?.backdrop) return;
     setLoginError(dom, "");
     dom.backdrop.style.display = "flex";
-    setTimeout(() => dom.user?.focus(), 0);
+    // логін лишається з минулого входу — тоді одразу до пароля
+    setTimeout(() => (dom.user?.value ? dom.pass : dom.user)?.focus(), 0);
   }
 
   function closeLoginModal(dom){
@@ -265,7 +271,27 @@ return { success:true, id, userName, ticket };
       await Promise.resolve(opts.onLoginChanged?.({ isLoggedIn:false, auth: null }));
     }
 
-    return { refresh, handleLoginButtonClick, readAuth, isLoggedIn, clearAuth, writeAuth, encodeId, decodeId };
+    function isLoginOpen(){
+      return dom?.backdrop?.style.display === "flex";
+    }
+
+    // Сервер більше не приймає Ticket: забуваємо його й просимо увійти знову.
+    // onLoginChanged НЕ викликаємо — записи на календарі мають лишитись.
+    function expireSession(message){
+      clearAuth();
+      sessionExpired = true;
+      refresh();
+      if (isLoginOpen()) return;
+      openLoginModal(dom);
+      setLoginError(dom, message);
+    }
+
+    function isSessionExpired(){
+      return sessionExpired;
+    }
+
+    return { refresh, handleLoginButtonClick, readAuth, isLoggedIn, clearAuth, writeAuth, encodeId, decodeId,
+      expireSession, isSessionExpired, isLoginOpen };
   }
 
   return { init };
