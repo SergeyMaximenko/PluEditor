@@ -358,6 +358,9 @@ button:disabled {
 .bulk-help tr > :nth-child(2) { border-left: 2px solid #dc2626; }
 .bulk-help tr > :nth-child(5) { border-right: 2px solid #dc2626; }
 .bulk-help ul { margin: 12px 0 0; padding-left: 20px; line-height: 1.6; }
+.bulk-help-note { margin-top: 16px; padding-top: 14px; border-top: 1px solid #d0d7de; }
+.bulk-help-note p { margin: 6px 0 0; }
+.bulk-help-note ul { margin-top: 2px; }
 .bulk-help .actions a {
   margin-right: auto;
   padding: 10px 14px;

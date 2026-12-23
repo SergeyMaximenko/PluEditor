@@ -2337,7 +2337,8 @@ function parseBulkClipboard(text) {
     .split(/\r\n|\n|\r/)
     .filter(l => l.trim().length > 0);
 
-  if (!lines.length) return { rows: [], problem: "У буфері обміну немає тексту." };
+  const wrongFormat = "У буфері обміну немає тексту відповідного формату.";
+  if (!lines.length) return { rows: [], problem: wrongFormat };
 
   const header = lines[0].split("\t").map(c => c.trim());
 
@@ -2361,7 +2362,7 @@ function parseBulkClipboard(text) {
     ["Дата", idxDate >= 0 || !!headerDate]
   ].filter(([, found]) => !found).map(([name]) => `«${name}»`);
 
-  if (missing.length === 4) problem = `Перший рядок у буфері не схожий на заголовки таблиці:\n«${shortErr(lines[0], 100)}»`;
+  if (missing.length === 4) problem = wrongFormat;
   else if (missing.length === 1) problem = `У таблиці не вистачає колонки ${missing[0]}.`;
   else if (missing.length) problem = `У таблиці не вистачає колонок: ${missing.join(", ")}.`;
   else if (lines.length === 1) problem = "Скопійовано лише заголовки, без рядків із роботами.";
